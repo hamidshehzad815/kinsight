@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <Product>Kinsight</Product>
+    <Company>Kinsight</Company>
+    <Copyright>Kinsight</Copyright>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Lets the Windows-only projects compile on macOS/Linux (they still only run on Windows). -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ApplicationIcon Condition="Exists('$(MSBuildThisFileDirectory)assets\kinsight.ico') and '$(OutputType)' != 'Library'">$(MSBuildThisFileDirectory)assets\kinsight.ico</ApplicationIcon>
+  </PropertyGroup>
+</Project>

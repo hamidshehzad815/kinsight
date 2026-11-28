@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- UseWPF pulls in System.Windows.Automation (UI Automation) used to read browser address bars. -->
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Kinsight.Agent</AssemblyName>
+    <RootNamespace>Kinsight.Agent</RootNamespace>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Kinsight.Core\Kinsight.Core.csproj" />
+  </ItemGroup>
+</Project>

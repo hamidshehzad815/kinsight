@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Kinsight.App</AssemblyName>
+    <RootNamespace>Kinsight.App</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Kinsight.Core\Kinsight.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The dashboard UI is plain HTML/CSS/JS, copied next to the exe. -->
+    <None Include="ui\**\*" Exclude="ui\mock.js" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+</Project>

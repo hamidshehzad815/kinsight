@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Kinsight.Agent/Kinsight.Agent.csproj" />
+    <Project Path="src/Kinsight.App/Kinsight.App.csproj" />
+    <Project Path="src/Kinsight.Core/Kinsight.Core.csproj" />
+    <Project Path="src/Kinsight.Service/Kinsight.Service.csproj" />
+  </Folder>
+</Solution>
