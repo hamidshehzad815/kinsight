@@ -5,10 +5,10 @@
         Title="Kinsight"
         Width="1320" Height="860" MinWidth="960" MinHeight="620"
         WindowStartupLocation="CenterScreen"
-        Background="#0E1116">
+        Background="#F3F3F3">
     <Grid>
         <wv2:WebView2 x:Name="Web" />
         <TextBlock x:Name="Fallback" Visibility="Collapsed" Margin="40" TextWrapping="Wrap"
-                   Foreground="#E8EAED" FontSize="15" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                   Foreground="#1B1B1B" FontSize="15" VerticalAlignment="Center" HorizontalAlignment="Center" />
     </Grid>
 </Window>

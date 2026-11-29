@@ -6,7 +6,7 @@
 
 <p align="center">
   A simple, private activity monitor for family Windows PCs.<br/>
-  See which apps and websites your kids use, including <b>Incognito / InPrivate</b> browsing, in a clean, password-protected dashboard.
+  See which apps and websites your kids use, including <b>Incognito / InPrivate</b> browsing, in a password-protected dashboard that looks and feels like part of Windows 11.
 </p>
 
 <p align="center">
@@ -23,21 +23,24 @@
 - **Private browsing:** pages opened in Incognito / InPrivate / Private windows are recorded too, and marked **Private**.
 - **Block private browsing (optional):** one switch turns off Incognito / InPrivate in Chrome, Edge, Brave and Firefox.
 - **Apps:** every program used, with time spent and window titles.
+- **Real icons:** each program shows its own icon, and each website shows its own logo. If an icon can't be found, its first letter is shown instead.
 - **Timeline:** everything in order, hour by hour.
 - **Screen time:** totals per hour and per day, with idle time left out.
 - **Multiple children:** filter by Windows account.
 - **Alerts:** you're warned if someone closes the tracker or enters a wrong dashboard password.
 - **Password protected:** you set a password the first time you open Kinsight, and the dashboard locks itself when not in use.
-- **100% local:** no account, no cloud and no internet needed. Data never leaves the PC.
-- **Light and dark mode.**
+- **Private by design:** no account and no cloud. Recorded activity never leaves the PC.
+- **Native Windows 11 look:** follows your Windows light or dark setting.
 
-| Websites, with every page visited | Timeline |
+| Websites, with every page visited | Timeline (dark mode) |
 |---|---|
 | ![Websites](docs/screenshots/websites.png) | ![Timeline](docs/screenshots/timeline.png) |
 
-| First launch: create a password | Light mode |
+| Settings | First launch: create a password |
 |---|---|
-| ![Setup](docs/screenshots/setup.png) | ![Light mode](docs/screenshots/overview-light.png) |
+| ![Settings](docs/screenshots/settings.png) | ![Setup](docs/screenshots/setup.png) |
+
+![Overview in dark mode](docs/screenshots/overview-dark.png)
 
 ## Install
 
@@ -88,6 +91,11 @@ How websites are detected: Kinsight reads the address bar of the browser window 
 How idle is detected: there's been no keyboard or mouse input for 3 minutes. In browsers and video players the limit is 60 minutes, so watching a video still counts as screen time.
 
 History is kept for 90 days by default; you can change this in **Settings**. Data is stored in `C:\ProgramData\Kinsight`, and only administrators can read it.
+
+**Icons:**
+- **App icons** are read from each program's own `.exe` file.
+- **Website icons** are downloaded once from the website itself (never through Google or any other service) and saved on the PC. Kinsight never connects to addresses on your home network.
+- Turn website icons off in **Settings → Show website icons** to keep Kinsight completely offline.
 
 ## FAQ & troubleshooting
 

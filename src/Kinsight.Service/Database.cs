@@ -40,7 +40,56 @@ internal sealed class Database : IDisposable
                 detail TEXT
             );
             CREATE INDEX IF NOT EXISTS ix_events_ts ON events(ts);
+            CREATE TABLE IF NOT EXISTS icons (
+                key TEXT PRIMARY KEY,
+                mime TEXT,
+                data BLOB,
+                updated INTEGER NOT NULL
+            );
             """);
+    }
+
+    public Dictionary<string, (string? Mime, byte[]? Data, long Updated)> GetIcons(IReadOnlyCollection<string> keys)
+    {
+        var result = new Dictionary<string, (string?, byte[]?, long)>();
+        if (keys.Count == 0) return result;
+        lock (_lock)
+        {
+            using var cmd = _conn.CreateCommand();
+            var names = new List<string>();
+            var i = 0;
+            foreach (var key in keys)
+            {
+                var name = "$k" + i++;
+                names.Add(name);
+                cmd.Parameters.AddWithValue(name, key);
+            }
+            cmd.CommandText = $"SELECT key, mime, data, updated FROM icons WHERE key IN ({string.Join(",", names)})";
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                result[r.GetString(0)] = (
+                    r.IsDBNull(1) ? null : r.GetString(1),
+                    r.IsDBNull(2) ? null : (byte[])r.GetValue(2),
+                    r.GetInt64(3));
+            }
+        }
+        return result;
+    }
+
+    /// <summary>Saves an icon. A null image records "no icon found" so it isn't looked up again too soon.</summary>
+    public void SaveIcon(string key, string? mime, byte[]? data)
+    {
+        lock (_lock)
+        {
+            using var cmd = _conn.CreateCommand();
+            cmd.CommandText = "INSERT OR REPLACE INTO icons (key, mime, data, updated) VALUES ($k, $m, $d, $u)";
+            cmd.Parameters.AddWithValue("$k", key);
+            cmd.Parameters.AddWithValue("$m", (object?)mime ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$d", (object?)data ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$u", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            cmd.ExecuteNonQuery();
+        }
     }
 
     private void Execute(string sql)

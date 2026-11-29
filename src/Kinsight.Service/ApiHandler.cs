@@ -5,7 +5,7 @@ using Kinsight.Core;
 namespace Kinsight.Service;
 
 /// <summary>Handles one request from the tracker or the dashboard.</summary>
-internal sealed class ApiHandler(Database db, ConfigStore config, AuthManager auth, QueryService query, ILogger<ApiHandler> log)
+internal sealed class ApiHandler(Database db, ConfigStore config, AuthManager auth, QueryService query, IconService icons, ILogger<ApiHandler> log)
 {
     public JsonObject Handle(JsonObject req)
     {
@@ -38,6 +38,8 @@ internal sealed class ApiHandler(Database db, ConfigStore config, AuthManager au
                     });
                     return Ipc.Ok();
                 }
+                case "appIcon":
+                    return icons.SaveAppIcon(Str(req, "process"), Str(req, "png")) ? Ipc.Ok() : Ipc.Error("Invalid icon.");
 
                 // ---- Dashboard: no token needed ----
                 case "status":
@@ -83,6 +85,11 @@ internal sealed class ApiHandler(Database db, ConfigStore config, AuthManager au
                 case "timeline": return Ipc.Ok(query.Timeline(from, to, user));
                 case "events": return Ipc.Ok(query.Events(from, to, user));
                 case "users": return Ipc.Ok(new { users = db.GetUsers() });
+                case "icons":
+                {
+                    var keys = (req["keys"] as JsonArray)?.Select(k => k?.GetValue<string>()).OfType<string>().ToList() ?? [];
+                    return Ipc.Ok(new { icons = icons.Get(keys) });
+                }
                 case "getSettings": return Ipc.Ok(new { settings = Settings() });
                 case "saveSettings": return SaveSettings(req);
                 case "changePassword":
@@ -113,19 +120,21 @@ internal sealed class ApiHandler(Database db, ConfigStore config, AuthManager au
     private object Settings()
     {
         var c = config.Current;
-        return new { blockPrivateBrowsing = c.BlockPrivateBrowsing, retentionDays = c.RetentionDays, autoLockMinutes = c.AutoLockMinutes };
+        return new { blockPrivateBrowsing = c.BlockPrivateBrowsing, fetchSiteIcons = c.FetchSiteIcons, retentionDays = c.RetentionDays, autoLockMinutes = c.AutoLockMinutes };
     }
 
     private JsonObject SaveSettings(JsonObject req)
     {
         var before = config.Current;
         var block = req["blockPrivateBrowsing"] is null ? before.BlockPrivateBrowsing : Bool(req, "blockPrivateBrowsing");
+        var siteIcons = req["fetchSiteIcons"] is null ? before.FetchSiteIcons : Bool(req, "fetchSiteIcons");
         var retention = (int)Math.Clamp(Long(req, "retentionDays") ?? before.RetentionDays, 7, 3650);
         var autoLock = (int)Math.Clamp(Long(req, "autoLockMinutes") ?? before.AutoLockMinutes, 0, 240);
 
         config.Update(c =>
         {
             c.BlockPrivateBrowsing = block;
+            c.FetchSiteIcons = siteIcons;
             c.RetentionDays = retention;
             c.AutoLockMinutes = autoLock;
         });

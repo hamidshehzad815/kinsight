@@ -8,6 +8,7 @@ builder.Services.AddSingleton<Database>();
 builder.Services.AddSingleton<ConfigStore>();
 builder.Services.AddSingleton<AuthManager>();
 builder.Services.AddSingleton<QueryService>();
+builder.Services.AddSingleton<IconService>();
 builder.Services.AddSingleton<ApiHandler>();
 builder.Services.AddHostedService<PipeServer>();
 builder.Services.AddHostedService<AgentWatchdog>();

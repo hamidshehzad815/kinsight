@@ -20,6 +20,28 @@ internal static class Native
     [DllImport("user32.dll")]
     private static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
 
+    private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc callback, IntPtr lParam);
+
+    /// <summary>For an ApplicationFrameHost window, the process id of the Store app it hosts (0 if none).</summary>
+    public static uint HostedProcessId(IntPtr hwnd, uint hostPid)
+    {
+        uint found = 0;
+        EnumChildWindows(hwnd, (child, _) =>
+        {
+            GetWindowThreadProcessId(child, out var pid);
+            if (pid != 0 && pid != hostPid)
+            {
+                found = pid;
+                return false;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr OpenProcess(uint access, bool inherit, uint processId);
 

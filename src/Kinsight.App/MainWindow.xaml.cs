@@ -4,7 +4,9 @@ using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using Kinsight.Core;
+using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
 
 namespace Kinsight.App;
@@ -18,6 +20,7 @@ public partial class MainWindow : Window
     public const string WindowTitle = "Kinsight";
     private const string Host = "app.kinsight";
     private string? _token;
+    private bool _dark = SystemUsesDarkTheme();
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
@@ -26,16 +29,38 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Title = WindowTitle;
-        SourceInitialized += (_, _) => UseDarkTitleBar();
+        SourceInitialized += (_, _) => ApplyWindowTheme(_dark);
         Loaded += async (_, _) => await InitAsync();
         Closed += (_, _) => _ = LogoutAsync();
     }
 
-    private void UseDarkTitleBar()
+    private static bool SystemUsesDarkTheme()
     {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("AppsUseLightTheme") is int light && light == 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Matches the window frame to the page: dark/light title bar, and on Windows 11 the same color as the page.</summary>
+    private void ApplyWindowTheme(bool dark)
+    {
+        _dark = dark;
+        var (r, g, b) = dark ? ((byte)0x20, (byte)0x20, (byte)0x20) : ((byte)0xF3, (byte)0xF3, (byte)0xF3);
+        Background = new SolidColorBrush(Color.FromRgb(r, g, b));
+        Web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(r, g, b);
+
         var hwnd = new WindowInteropHelper(this).Handle;
-        var on = 1;
-        DwmSetWindowAttribute(hwnd, 20, ref on, sizeof(int)); // DWMWA_USE_IMMERSIVE_DARK_MODE
+        if (hwnd == IntPtr.Zero) return;
+        var on = dark ? 1 : 0;
+        DwmSetWindowAttribute(hwnd, 20, ref on, sizeof(int));        // DWMWA_USE_IMMERSIVE_DARK_MODE
+        var caption = r | (g << 8) | (b << 16);                      // COLORREF 0x00BBGGRR
+        DwmSetWindowAttribute(hwnd, 35, ref caption, sizeof(int));   // DWMWA_CAPTION_COLOR (Windows 11)
     }
 
     private async Task InitAsync()
@@ -62,7 +87,7 @@ public partial class MainWindow : Window
         core.Settings.IsZoomControlEnabled = false;
         core.Settings.IsPasswordAutosaveEnabled = false;
         core.Settings.IsGeneralAutofillEnabled = false;
-        Web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(14, 17, 22);
+        ApplyWindowTheme(_dark);
 
         core.SetVirtualHostNameToFolderMapping(Host, Path.Combine(AppContext.BaseDirectory, "ui"),
             CoreWebView2HostResourceAccessKind.DenyCors);
@@ -117,6 +142,9 @@ public partial class MainWindow : Window
             }
             case "logout":
                 await LogoutAsync();
+                return Ipc.Ok();
+            case "theme":
+                ApplyWindowTheme(request["dark"]?.GetValue<bool>() == true);
                 return Ipc.Ok();
         }
 

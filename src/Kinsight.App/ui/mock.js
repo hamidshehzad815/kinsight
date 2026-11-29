@@ -69,7 +69,16 @@
   events.push({ time: +today - 13 * DAY + 9 * HOUR, user: "", kind: "service_start", detail: "Kinsight started" });
 
   let password = null;
-  let settings = { blockPrivateBrowsing: false, retentionDays: 90, autoLockMinutes: 10 };
+  let settings = { blockPrivateBrowsing: false, fetchSiteIcons: true, retentionDays: 90, autoLockMinutes: 10 };
+
+  // Preview only: the real service returns icons as data: URLs (app icons from the .exe, site icons cached once).
+  const APP_ICON_SITES = { discord: "discord.com", spotify: "open.spotify.com", robloxplayerbeta: "www.roblox.com", "minecraft.windows": "www.minecraft.net" };
+  function iconUrl(key) {
+    const [kind, name] = key.split(/:(.*)/s);
+    if (kind === "site") return `https://${name.includes(".") && name.split(".").length > 2 ? name : "www." + name}/favicon.ico`;
+    if (kind === "app" && APP_ICON_SITES[name]) return `https://${APP_ICON_SITES[name]}/favicon.ico`;
+    return null;
+  }
   let token = null;
 
   const secs = (s) => Math.max(0, s.end - s.start) / 1000;
@@ -88,6 +97,7 @@
     login: (r) => r.password === password ? ((token = "t"), { ok: true, settings }) : { ok: false, error: "Wrong password." },
     logout: () => { token = null; return { ok: true }; },
     users: () => ({ ok: true, users: ["Ali", "Sara"] }),
+    icons: (r) => ({ ok: true, icons: Object.fromEntries(r.keys.map((k) => [k, iconUrl(k)])) }),
     getSettings: () => ({ ok: true, settings }),
     saveSettings: (r) => { settings = { ...settings, ...Object.fromEntries(Object.entries(r).filter(([k]) => k in settings)) }; return { ok: true, settings }; },
     changePassword: (r) => r.current !== password ? { ok: false, error: "Current password is wrong." } : ((password = r.next), { ok: true }),

@@ -137,6 +137,12 @@ internal sealed partial class Tracker
         if (pid == 0) return null;
 
         var (process, app) = ProcessInfo(pid);
+        // Store apps (Calculator, Minecraft, Netflix…) run inside ApplicationFrameHost; report the real app.
+        if (process.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase) &&
+            Native.HostedProcessId(hwnd, pid) is var hosted and not 0)
+        {
+            (process, app) = ProcessInfo(hosted);
+        }
         if (process.Equals("LockApp", StringComparison.OrdinalIgnoreCase)) return null;
 
         var rawTitle = Native.GetWindowTitle(hwnd);
@@ -186,10 +192,42 @@ internal sealed partial class Tracker
             }
         }
         if (name.Equals("explorer", StringComparison.OrdinalIgnoreCase)) app = "File Explorer";
+        if (path is not null) QueueIcon(name, path);
 
         var info = (name, app);
         _processCache[pid] = info;
         return info;
+    }
+
+    private readonly HashSet<string> _iconsSent = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Sends each program's real icon to the service once, so the dashboard can show it.</summary>
+    private void QueueIcon(string process, string path)
+    {
+        lock (_iconsSent)
+        {
+            if (!_iconsSent.Add(process)) return;
+        }
+        _ = Task.Run(async () =>
+        {
+            var png = AppIcons.ExtractPng(path);
+            if (png is null) return;
+            try
+            {
+                var response = await Ipc.SendAsync(new JsonObject
+                {
+                    ["type"] = "appIcon",
+                    ["process"] = process,
+                    ["png"] = Convert.ToBase64String(png),
+                }, 3000).ConfigureAwait(false);
+                if (response["ok"]?.GetValue<bool>() == true) return;
+            }
+            catch
+            {
+                // service not reachable; try again next time this app is seen
+            }
+            lock (_iconsSent) _iconsSent.Remove(process);
+        });
     }
 
     /// <summary>"Cute cats - YouTube - Google Chrome" → "Cute cats - YouTube".</summary>
