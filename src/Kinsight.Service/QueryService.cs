@@ -126,8 +126,10 @@ internal sealed class QueryService(Database db)
         foreach (var s in db.GetSegments(from, to, user))
         {
             var last = merged.Count > 0 ? merged[^1] : null;
-            if (last is not null && s.Start - last.End < 5000 && last.User == s.User && last.Process == s.Process &&
-                last.Title == s.Title && last.Url == s.Url && last.Idle == s.Idle && last.Incognito == s.Incognito)
+            var sameActivity = last is not null && last.Process == s.Process && last.Title == s.Title &&
+                               last.Url == s.Url && last.Idle == s.Idle && last.Incognito == s.Incognito;
+            // Consecutive idle time is one "Idle" entry, even if the window behind it changed.
+            if (last is not null && s.Start - last.End < 5000 && last.User == s.User && (sameActivity || (last.Idle && s.Idle)))
             {
                 last.End = Math.Max(last.End, s.End);
                 continue;

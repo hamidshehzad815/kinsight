@@ -25,7 +25,7 @@
 - **Apps:** every program used, with time spent and window titles.
 - **Real icons:** each program shows its own icon, and each website shows its own logo. If an icon can't be found, its first letter is shown instead.
 - **Timeline:** everything in order, hour by hour.
-- **Screen time:** totals per hour and per day, with idle time left out.
+- **Screen time:** totals per hour and per day. When the PC isn't used for a few minutes (you choose how long), that time is marked **Idle** and isn't counted.
 - **Multiple children:** filter by Windows account.
 - **Alerts:** you're warned if someone closes the tracker or enters a wrong dashboard password.
 - **Password protected:** you set a password the first time you open Kinsight, and the dashboard locks itself when not in use.
@@ -88,7 +88,7 @@ That's it. Kinsight starts with Windows and records activity for every account t
 
 How websites are detected: Kinsight reads the address bar of the browser window in front using **Windows UI Automation**, the same accessibility technology screen readers use. That's why it also works in private windows, which don't keep any history of their own.
 
-How idle is detected: there's been no keyboard or mouse input for 3 minutes. In browsers and video players the limit is 60 minutes, so watching a video still counts as screen time.
+How idle is detected: if the keyboard and mouse aren't used for 5 minutes, that time counts as **idle**, not as app or website use. Idle time starts from the last input, so the 5 minutes of waiting are idle too. You can choose 2, 5, 10, 15 or 30 minutes in **Settings → Tracking**. If your kids watch films, turn on **Count watching videos as screen time**: browsers and video players then get up to an hour without input before counting as idle.
 
 History is kept for 90 days by default; you can change this in **Settings**. Data is stored in `C:\ProgramData\Kinsight`, and only administrators can read it.
 

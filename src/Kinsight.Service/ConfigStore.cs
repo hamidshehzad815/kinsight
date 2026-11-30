@@ -8,6 +8,8 @@ internal sealed class AppConfig
     public string? PasswordHash { get; set; }
     public bool BlockPrivateBrowsing { get; set; }
     public bool FetchSiteIcons { get; set; } = true;
+    public int IdleMinutes { get; set; } = 5;
+    public bool VideoCountsAsActive { get; set; }
     public int RetentionDays { get; set; } = 90;
     public int AutoLockMinutes { get; set; } = 10;
 }
@@ -60,6 +62,8 @@ internal sealed class ConfigStore
         PasswordHash = c.PasswordHash,
         BlockPrivateBrowsing = c.BlockPrivateBrowsing,
         FetchSiteIcons = c.FetchSiteIcons,
+        IdleMinutes = c.IdleMinutes,
+        VideoCountsAsActive = c.VideoCountsAsActive,
         RetentionDays = c.RetentionDays,
         AutoLockMinutes = c.AutoLockMinutes,
     };

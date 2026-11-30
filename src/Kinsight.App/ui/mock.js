@@ -69,7 +69,7 @@
   events.push({ time: +today - 13 * DAY + 9 * HOUR, user: "", kind: "service_start", detail: "Kinsight started" });
 
   let password = null;
-  let settings = { blockPrivateBrowsing: false, fetchSiteIcons: true, retentionDays: 90, autoLockMinutes: 10 };
+  let settings = { blockPrivateBrowsing: false, fetchSiteIcons: true, idleMinutes: 5, videoCountsAsActive: false, retentionDays: 90, autoLockMinutes: 10 };
 
   // Preview only: the real service returns icons as data: URLs (app icons from the .exe, site icons cached once).
   const APP_ICON_SITES = { discord: "discord.com", spotify: "open.spotify.com", robloxplayerbeta: "www.roblox.com", "minecraft.windows": "www.minecraft.net" };

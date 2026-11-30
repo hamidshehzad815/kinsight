@@ -359,7 +359,9 @@ button.row:hover { background: var(--fill-hover); }
 .tl-hour .card { padding: 2px 16px; }
 .tl-item { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 48px; border-bottom: 1px solid var(--divider); }
 .tl-item:last-child { border-bottom: 0; }
-.tl-item.idle { opacity: .55; }
+.tl-item.idle .t, .tl-item.idle .d { color: var(--text-2); }
+.ic.idle-ic { background: var(--fill-subtle); color: var(--text-2); }
+.ic.idle-ic svg { width: 14px; height: 14px; }
 .tl-item .t { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tl-item .t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl-item .s { font-size: 12px; line-height: 16px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -15,9 +15,13 @@ internal sealed partial class Tracker
 {
     private const int TickMs = 1000;
     private const long MaxSegmentMs = 60_000;          // split long activities so the dashboard stays live
-    private const long IdleAfterMs = 3 * 60_000;       // no input for 3 min = idle
-    private const long MediaIdleAfterMs = 60 * 60_000; // browsers / video players: allow an hour of watching
+    private const long MediaIdleAfterMs = 60 * 60_000; // optional: browsers / video players allow an hour of watching
     private const int MaxQueue = 20_000;
+
+    // Updated from the dashboard settings (see RefreshConfigAsync).
+    private long _idleAfterMs = 5 * 60_000;
+    private volatile bool _videoCountsAsActive;
+    private long _lastConfig;
 
     private static readonly HashSet<string> MediaApps = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -30,8 +34,12 @@ internal sealed partial class Tracker
 
     private readonly BrowserReader _browser = new();
     private readonly Dictionary<uint, (string Name, string App)> _processCache = [];
-    private readonly List<ActivitySegment> _queue = [];
+    private readonly List<(long Seq, ActivitySegment Segment)> _queue = [];
+    private readonly List<(long From, long To, long AfterSeq)> _idleMarks = [];
     private readonly Lock _queueLock = new();
+    private long _seq;
+    private long _sentSeq;
+    private long _lastIdleMs;
     private readonly string _user = Environment.UserName;
     private readonly int _ownPid = Environment.ProcessId;
 
@@ -71,7 +79,34 @@ internal sealed partial class Tracker
         if (_current is not null && now - _lastTick > 10_000) CloseCurrent(_lastTick);
         _lastTick = now;
 
+        if (now - _lastConfig > 60_000)
+        {
+            _lastConfig = now;
+            _ = RefreshConfigAsync();
+        }
+
+        // Windows locked itself after a period of no use: that period was idle, not app use.
+        if (_locked && _current is { Idle: false })
+        {
+            var untouchedMs = Native.IdleMilliseconds();
+            if (untouchedMs >= 60_000)
+            {
+                var idleStart = now - Math.Min(untouchedMs, 6 * 3600_000L);
+                if (_current.Start < idleStart) CloseCurrent(idleStart);
+                else
+                {
+                    _current = null;
+                    _currentSnap = null;
+                }
+                lock (_queueLock) _idleMarks.Add((idleStart, now, _seq));
+            }
+        }
+
         var snap = _locked ? null : Capture();
+
+        // Just went idle: idle really began at the last keyboard/mouse input, not now.
+        if (snap is { Idle: true } && _currentSnap is not { Idle: true })
+            BackdateIdle(now - Math.Min(_lastIdleMs, 6 * 3600_000L), now, snap);
 
         if (_current is not null && (snap is null || snap != _currentSnap || now - _current.Start >= MaxSegmentMs))
         {
@@ -85,7 +120,7 @@ internal sealed partial class Tracker
         }
 
         int queued;
-        lock (_queueLock) queued = _queue.Count;
+        lock (_queueLock) queued = _queue.Count + _idleMarks.Count;
         if (queued > 0 && (queued >= 25 || now - _lastFlush > 15_000))
         {
             _lastFlush = now;
@@ -121,12 +156,52 @@ internal sealed partial class Tracker
         {
             lock (_queueLock)
             {
-                _queue.Add(_current);
+                _queue.Add((++_seq, _current));
                 if (_queue.Count > MaxQueue) _queue.RemoveRange(0, _queue.Count - MaxQueue);
             }
         }
         _current = null;
         _currentSnap = null;
+    }
+
+    /// <summary>
+    /// Turns the time since the last input into idle time. The open segment is split here; segments that were
+    /// already closed are re-marked by the service once they have been saved (see FlushAsync).
+    /// </summary>
+    private void BackdateIdle(long idleStart, long now, Snapshot idleSnap)
+    {
+        if (_current is not null && !_current.Idle)
+        {
+            if (_current.Start < idleStart)
+            {
+                CloseCurrent(idleStart);
+                Open(idleSnap, idleStart, false);
+            }
+            else
+            {
+                _current.Idle = true;
+                if (_currentSnap is not null && _currentSnap with { Idle = true } == idleSnap) _currentSnap = idleSnap;
+            }
+        }
+
+        // Applied by the service only after every segment queued so far has been saved.
+        lock (_queueLock) _idleMarks.Add((idleStart, now, _seq));
+    }
+
+    private async Task RefreshConfigAsync()
+    {
+        try
+        {
+            var response = await Ipc.SendAsync(new JsonObject { ["type"] = "trackerConfig" }, 2000).ConfigureAwait(false);
+            if (response["ok"]?.GetValue<bool>() != true) return;
+            var minutes = response["idleMinutes"]?.GetValue<int>() ?? 5;
+            Interlocked.Exchange(ref _idleAfterMs, Math.Clamp(minutes, 1, 60) * 60_000L);
+            _videoCountsAsActive = response["videoCountsAsActive"]?.GetValue<bool>() == true;
+        }
+        catch
+        {
+            // keep the previous settings
+        }
     }
 
     private Snapshot? Capture()
@@ -166,7 +241,10 @@ internal sealed partial class Tracker
         }
 
         var idleMs = Native.IdleMilliseconds();
-        var idle = idleMs > (MediaApps.Contains(process) ? MediaIdleAfterMs : IdleAfterMs);
+        _lastIdleMs = idleMs;
+        var limit = Interlocked.Read(ref _idleAfterMs);
+        if (_videoCountsAsActive && MediaApps.Contains(process)) limit = Math.Max(limit, MediaIdleAfterMs);
+        var idle = idleMs >= limit;
 
         return new Snapshot(process, app, Truncate(title, 500)!, Truncate(url, 2000), domain, browser, incognito, idle);
     }
@@ -253,28 +331,50 @@ internal sealed partial class Tracker
     public async Task FlushAsync()
     {
         if (Interlocked.Exchange(ref _flushing, 1) == 1) return;
-        List<ActivitySegment> batch;
-        lock (_queueLock)
-        {
-            if (_queue.Count == 0)
-            {
-                _flushing = 0;
-                return;
-            }
-            batch = [.. _queue.Take(500)];
-        }
-
         try
         {
-            var request = new JsonObject
+            JsonNode? items = null;
+            long batchLastSeq = 0;
+            lock (_queueLock)
             {
-                ["type"] = "segments",
-                ["items"] = JsonSerializer.SerializeToNode(batch, Ipc.Json),
-            };
-            var response = await Ipc.SendAsync(request, 3000).ConfigureAwait(false);
-            if (response["ok"]?.GetValue<bool>() == true)
+                if (_queue.Count > 0)
+                {
+                    var batch = _queue.Take(500).ToList();
+                    batchLastSeq = batch[^1].Seq;
+                    items = JsonSerializer.SerializeToNode(batch.Select(b => b.Segment).ToList(), Ipc.Json);
+                }
+                else
+                {
+                    _sentSeq = _seq; // everything queued so far has been saved
+                }
+            }
+
+            if (items is not null)
             {
-                lock (_queueLock) _queue.RemoveRange(0, Math.Min(batch.Count, _queue.Count));
+                var response = await Ipc.SendAsync(new JsonObject { ["type"] = "segments", ["items"] = items }, 3000).ConfigureAwait(false);
+                if (response["ok"]?.GetValue<bool>() != true) return;
+                lock (_queueLock)
+                {
+                    _queue.RemoveAll(q => q.Seq <= batchLastSeq);
+                    _sentSeq = Math.Max(_sentSeq, _queue.Count == 0 ? _seq : batchLastSeq);
+                }
+            }
+
+            // Idle periods that started while earlier segments were still queued: now that those are saved,
+            // ask the service to mark that time as idle.
+            List<(long From, long To, long AfterSeq)> marks;
+            lock (_queueLock) marks = _idleMarks.Where(m => m.AfterSeq <= _sentSeq).ToList();
+            foreach (var mark in marks)
+            {
+                var response = await Ipc.SendAsync(new JsonObject
+                {
+                    ["type"] = "markIdle",
+                    ["user"] = _user,
+                    ["from"] = mark.From,
+                    ["to"] = mark.To,
+                }, 3000).ConfigureAwait(false);
+                if (response["ok"]?.GetValue<bool>() != true) return;
+                lock (_queueLock) _idleMarks.Remove(mark);
             }
         }
         catch

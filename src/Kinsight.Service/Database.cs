@@ -232,6 +232,34 @@ internal sealed class Database : IDisposable
         }
     }
 
+    /// <summary>
+    /// Marks a user's time from <paramref name="from"/> to <paramref name="to"/> as idle.
+    /// A segment that started before <paramref name="from"/> is split so only its idle part changes.
+    /// </summary>
+    public void MarkIdle(string user, long from, long to)
+    {
+        lock (_lock)
+        {
+            using var tx = _conn.BeginTransaction();
+            using var cmd = _conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.Parameters.AddWithValue("$u", user);
+            cmd.Parameters.AddWithValue("$from", from);
+            cmd.Parameters.AddWithValue("$to", to);
+            cmd.CommandText = """
+                INSERT INTO segments (ts_start, ts_end, usr, process, app, title, url, domain, browser, incognito, idle, cont)
+                    SELECT $from, ts_end, usr, process, app, title, url, domain, browser, incognito, 1, 1 FROM segments
+                    WHERE usr = $u AND idle = 0 AND ts_start < $from AND ts_end > $from;
+                UPDATE segments SET ts_end = $from
+                    WHERE usr = $u AND idle = 0 AND ts_start < $from AND ts_end > $from;
+                UPDATE segments SET idle = 1
+                    WHERE usr = $u AND idle = 0 AND ts_start >= $from AND ts_start < $to;
+                """;
+            cmd.ExecuteNonQuery();
+            tx.Commit();
+        }
+    }
+
     public void DeleteBefore(long time)
     {
         lock (_lock)

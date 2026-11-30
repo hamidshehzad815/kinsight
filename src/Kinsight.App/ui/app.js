@@ -482,8 +482,16 @@
     for (const [, day] of days) {
       html += `<div class="tl-day"><h3>${dateLong(day.ms)}</h3>`;
       for (const [h, items] of day.hours) {
-        html += `<div class="tl-hour"><div class="h">${hourLabel(h)}</div><div class="card">${items.map((it) => `
-          <div class="tl-item ${it.idle ? "idle" : ""}">
+        html += `<div class="tl-hour"><div class="h">${hourLabel(h)}</div><div class="card">${items.map((it) => it.idle ? `
+          <div class="tl-item idle">
+            <span class="ic sm idle-ic">${svg("sleep")}</span>
+            <div style="min-width:0">
+              <div class="t"><span>Idle</span></div>
+              <div class="s">No keyboard or mouse use · ${esc(it.app)} was open${state.user ? "" : ` · ${esc(it.user)}`}</div>
+            </div>
+            <div class="d">${durShort((it.end - it.start) / 1000)}<small>${time(it.start)} – ${time(it.end)}</small></div>
+          </div>` : `
+          <div class="tl-item">
             ${it.domain ? ic(it.domain, siteKey(it.domain), "sm") : ic(it.app, appKey(it.process), "sm")}
             <div style="min-width:0">
               <div class="t"><span>${esc(it.title || it.app)}</span>${it.incognito ? privTag() : ""}${it.idle ? `<span class="tag idle">Idle</span>` : ""}</div>
@@ -545,6 +553,16 @@
         <div class="setting">${svg("image")}
           <div class="txt"><div>Show website icons</div><div class="d">Downloads each website's icon once, from the website itself. Turn off to keep Kinsight completely offline.</div></div>
           ${toggle("setIcons", s.fetchSiteIcons !== false)}</div>
+      </div>
+
+      <h2>Tracking</h2>
+      <div class="setting-group">
+        <div class="setting">${svg("sleep")}
+          <div class="txt"><div>Mark the PC as idle after</div><div class="d">With no keyboard or mouse use for this long, the time counts as idle instead of app or website use. Idle time starts from the last input.</div></div>
+          <select id="setIdle">${opt(2, s.idleMinutes ?? 5, "2 minutes")}${opt(5, s.idleMinutes ?? 5, "5 minutes")}${opt(10, s.idleMinutes ?? 5, "10 minutes")}${opt(15, s.idleMinutes ?? 5, "15 minutes")}${opt(30, s.idleMinutes ?? 5, "30 minutes")}</select></div>
+        <div class="setting">${svg("video")}
+          <div class="txt"><div>Count watching videos as screen time</div><div class="d">Browsers and video players can go up to 1 hour without input before counting as idle, so watching a film isn't marked idle.</div></div>
+          ${toggle("setVideo", !!s.videoCountsAsActive)}</div>
       </div>
 
       <h2>Security</h2>
@@ -633,6 +651,8 @@
       });
       onToggle("setBlock", (on) => saveSetting({ blockPrivateBrowsing: on }, on ? "Private windows blocked. Restart open browsers." : "Private windows allowed."));
       onToggle("setIcons", (on) => saveSetting({ fetchSiteIcons: on }, on ? "Website icons turned on." : "Website icons turned off."));
+      $("#setIdle").addEventListener("change", (e) => saveSetting({ idleMinutes: +e.target.value }, `The PC now counts as idle after ${e.target.value} minutes without input.`));
+      onToggle("setVideo", (on) => saveSetting({ videoCountsAsActive: on }, on ? "Watching videos now counts as screen time." : "Videos follow the normal idle time."));
       $("#setAutoLock").addEventListener("change", (e) => saveSetting({ autoLockMinutes: +e.target.value }, "Auto-lock updated."));
       $("#setRetention").addEventListener("change", (e) => saveSetting({ retentionDays: +e.target.value }, "History length updated."));
       $("#setTheme").addEventListener("change", (e) => setThemePref(e.target.value));

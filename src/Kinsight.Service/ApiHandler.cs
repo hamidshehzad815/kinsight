@@ -38,6 +38,21 @@ internal sealed class ApiHandler(Database db, ConfigStore config, AuthManager au
                     });
                     return Ipc.Ok();
                 }
+                case "trackerConfig":
+                {
+                    var c = config.Current;
+                    return Ipc.Ok(new { idleMinutes = c.IdleMinutes, videoCountsAsActive = c.VideoCountsAsActive });
+                }
+                case "markIdle":
+                {
+                    var idleFrom = Long(req, "from");
+                    var idleTo = Long(req, "to");
+                    var idleUser = Limit(Str(req, "user"), 100);
+                    if (idleFrom is null || idleTo is null || idleUser is null || idleTo < idleFrom || idleTo - idleFrom > 6 * 3600_000L)
+                        return Ipc.Error("Invalid idle range.");
+                    db.MarkIdle(idleUser, idleFrom.Value, idleTo.Value);
+                    return Ipc.Ok();
+                }
                 case "appIcon":
                     return icons.SaveAppIcon(Str(req, "process"), Str(req, "png")) ? Ipc.Ok() : Ipc.Error("Invalid icon.");
 
@@ -120,7 +135,7 @@ internal sealed class ApiHandler(Database db, ConfigStore config, AuthManager au
     private object Settings()
     {
         var c = config.Current;
-        return new { blockPrivateBrowsing = c.BlockPrivateBrowsing, fetchSiteIcons = c.FetchSiteIcons, retentionDays = c.RetentionDays, autoLockMinutes = c.AutoLockMinutes };
+        return new { blockPrivateBrowsing = c.BlockPrivateBrowsing, fetchSiteIcons = c.FetchSiteIcons, idleMinutes = c.IdleMinutes, videoCountsAsActive = c.VideoCountsAsActive, retentionDays = c.RetentionDays, autoLockMinutes = c.AutoLockMinutes };
     }
 
     private JsonObject SaveSettings(JsonObject req)
@@ -128,6 +143,8 @@ internal sealed class ApiHandler(Database db, ConfigStore config, AuthManager au
         var before = config.Current;
         var block = req["blockPrivateBrowsing"] is null ? before.BlockPrivateBrowsing : Bool(req, "blockPrivateBrowsing");
         var siteIcons = req["fetchSiteIcons"] is null ? before.FetchSiteIcons : Bool(req, "fetchSiteIcons");
+        var idleMinutes = (int)Math.Clamp(Long(req, "idleMinutes") ?? before.IdleMinutes, 1, 60);
+        var video = req["videoCountsAsActive"] is null ? before.VideoCountsAsActive : Bool(req, "videoCountsAsActive");
         var retention = (int)Math.Clamp(Long(req, "retentionDays") ?? before.RetentionDays, 7, 3650);
         var autoLock = (int)Math.Clamp(Long(req, "autoLockMinutes") ?? before.AutoLockMinutes, 0, 240);
 
@@ -135,6 +152,8 @@ internal sealed class ApiHandler(Database db, ConfigStore config, AuthManager au
         {
             c.BlockPrivateBrowsing = block;
             c.FetchSiteIcons = siteIcons;
+            c.IdleMinutes = idleMinutes;
+            c.VideoCountsAsActive = video;
             c.RetentionDays = retention;
             c.AutoLockMinutes = autoLock;
         });
